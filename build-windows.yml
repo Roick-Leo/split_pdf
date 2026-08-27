@@ -1,0 +1,72 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "pdf_splitter_windows.py"
+      - "requirements.txt"
+      - ".github/workflows/build-windows.yml"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Show Python environment
+        run: |
+          python --version
+          python -m pip --version
+          python -m PyInstaller --version
+
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          python -m PyInstaller `
+            --clean `
+            --noconfirm `
+            --onefile `
+            --windowed `
+            --name "PDF采购单位拆分工具" `
+            pdf_splitter_windows.py
+
+      - name: Verify EXE
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/PDF采购单位拆分工具.exe")) {
+            Write-Error "Windows EXE was not generated."
+            exit 1
+          }
+          Get-Item "dist/PDF采购单位拆分工具.exe" | Format-List Name,Length,FullName
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDF采购单位拆分工具-Windows
+          path: dist/PDF采购单位拆分工具.exe
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 6
